@@ -1,0 +1,6 @@
+{
+  "name": "SIPERHUB - Sistem Pelayanan Perhubungan Terpadu",
+  "description": "Aplikasi layanan terpadu masyarakat dan dashboard operasional Dinas Perhubungan Kota Bengkulu untuk E-Parkir, Perlengkapan Jalan, PJU, dan Uji KIR.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
