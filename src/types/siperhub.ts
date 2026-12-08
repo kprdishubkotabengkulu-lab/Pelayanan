@@ -84,6 +84,7 @@ export interface KirBookingDetails {
   timeSlot: string;
   laneNumber: string;
   queueCode: string;
+  vehiclePhotoUrl?: string;
   inspection: KirInspectionMetrics;
 }
 

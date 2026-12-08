@@ -4,10 +4,7 @@ import {
   Camera,
   CheckCircle2,
   FileText,
-  LocateFixed,
   MapPin,
-  QrCode,
-  ScanLine,
   Upload,
   X,
 } from 'lucide-react';
@@ -20,7 +17,7 @@ import {
   PjuReportMode,
   ServiceTicket,
 } from '../../types/siperhub';
-import { BENGKULU_CENTER, PJU_POLE_REGISTRY } from '../../data/bengkuluData';
+import { BENGKULU_CENTER } from '../../data/bengkuluData';
 import { BengkuluMap } from '../BengkuluMap';
 import { QrCodeSvg } from '../QrCodeSvg';
 
@@ -315,12 +312,11 @@ export const PerlengkapanJalanFlow: React.FC<FlowProps> = ({
   const [mode, setMode] = useState<PerlengkapanMode>('Lapor Kerusakan');
   const [equipmentType, setEquipmentType] = useState<PerlengkapanJenis>('Rambu Lalu Lintas');
   const [address, setAddress] = useState('Jl. Mahoni, Simpang Padang Jati');
+  const [district, setDistrict] = useState('Kec. Ratu Samban');
   const [description, setDescription] = useState('');
-  const [gpsCoords, setGpsCoords] = useState<LatLng>({ lat: -3.7985, lng: 102.2673 });
-  const [geotagCaptured, setGeotagCaptured] = useState(true);
+  const [coords, setCoords] = useState<LatLng>({ lat: -3.7985, lng: 102.2673 });
   const [photoUrl, setPhotoUrl] = useState<string | undefined>(undefined);
   const [photoFileName, setPhotoFileName] = useState('');
-  const [locating, setLocating] = useState(false);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
 
   const equipmentList: PerlengkapanJenis[] = [
@@ -331,32 +327,6 @@ export const PerlengkapanJalanFlow: React.FC<FlowProps> = ({
     'APILL (Lampu Lalin)',
   ];
 
-  const handleCaptureGpsCamera = () => {
-    setLocating(true);
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          setGpsCoords({
-            lat: Number(pos.coords.latitude.toFixed(6)),
-            lng: Number(pos.coords.longitude.toFixed(6)),
-          });
-          setGeotagCaptured(true);
-          setLocating(false);
-        },
-        () => {
-          setGpsCoords({ lat: -3.795412, lng: 102.264185 });
-          setGeotagCaptured(true);
-          setLocating(false);
-        },
-        { timeout: 2500 }
-      );
-    } else {
-      setGpsCoords({ lat: -3.795412, lng: 102.264185 });
-      setGeotagCaptured(true);
-      setLocating(false);
-    }
-  };
-
   const handlePhotoFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -365,7 +335,6 @@ export const PerlengkapanJalanFlow: React.FC<FlowProps> = ({
     reader.onload = () => {
       if (typeof reader.result === 'string') {
         setPhotoUrl(reader.result);
-        setGeotagCaptured(true);
       }
     };
     reader.readAsDataURL(file);
@@ -383,20 +352,21 @@ export const PerlengkapanJalanFlow: React.FC<FlowProps> = ({
       title: `${isDamage ? 'Kerusakan' : 'Usulan'} ${equipmentType}`,
       description:
         description ||
-        `${mode} ${equipmentType} pada ruas ${address} dengan koordinat geotagging GPS.`,
+        `${mode} ${equipmentType} pada ruas ${address} dengan pin titik lokasi pada peta.`,
       address,
-      district: 'Kec. Ratu Samban',
-      coordinates: gpsCoords,
+      district,
+      coordinates: coords,
       stage: 'Diterima',
       pinCategory: isDamage ? 'rusak' : 'usulan',
       createdAt: nowLabel,
       updatedAt: nowLabel,
       reporterName: citizenName,
+      complaintPhotoUrl: photoUrl,
       timeline: [
         {
           stage: 'Diterima',
           timestamp: nowLabel,
-          note: `Laporan ${mode} (${equipmentType}) beserta koordinat GPS diterima.`,
+          note: `Laporan ${mode} (${equipmentType}) beserta titik lokasi peta diterima.`,
         },
       ],
       infrastructure: {
@@ -420,7 +390,7 @@ export const PerlengkapanJalanFlow: React.FC<FlowProps> = ({
             Laporan Perlengkapan Jalan Terkirim
           </h3>
           <p className="text-xs text-slate-600">
-            Koordinat lokasi GPS dan foto telah tercatat pada peta pemantauan Dishub Kota Bengkulu.
+            Titik koordinat lokasi pada peta dan foto telah tercatat pada pemantauan Dishub Kota Bengkulu.
           </p>
           <p className="font-mono text-sm font-semibold text-[#0B1F3A] pt-1">{submittedId}</p>
         </div>
@@ -450,7 +420,7 @@ export const PerlengkapanJalanFlow: React.FC<FlowProps> = ({
           <h2 className="font-display text-base font-bold text-[#0B1F3A]">
             Perlengkapan Jalan
           </h2>
-          <p className="text-xs text-slate-500">Usulan baru atau lapor kerusakan dengan GPS</p>
+          <p className="text-xs text-slate-500">Usulan baru atau lapor kerusakan dengan pin peta</p>
         </div>
       </div>
 
@@ -493,6 +463,49 @@ export const PerlengkapanJalanFlow: React.FC<FlowProps> = ({
         </div>
       </div>
 
+      <div className="space-y-2">
+        <label className="block text-xs font-semibold text-slate-800">
+          Pin Titik Lokasi Perlengkapan Jalan (Peta Interaktif)
+        </label>
+        <div className="flex gap-1.5 overflow-x-auto pb-1">
+          {BENGKULU_PRESET_LOCATIONS.map((loc) => (
+            <button
+              key={loc.label}
+              type="button"
+              onClick={() => {
+                setCoords(loc.coords);
+                setAddress(loc.label);
+                setDistrict(loc.district);
+              }}
+              className="shrink-0 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 hover:border-[#0B1F3A]"
+            >
+              {loc.label}
+            </button>
+          ))}
+        </div>
+        <BengkuluMap
+          mode="picker"
+          pickedLocation={coords}
+          onPickLocation={setCoords}
+          heightClass="h-44"
+          zoom={14}
+        />
+        <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 space-y-1">
+          <div className="flex items-center justify-between gap-2 text-[11px]">
+            <span className="font-semibold text-[#0B1F3A] inline-flex items-center gap-1">
+              <MapPin className="w-3.5 h-3.5" />
+              <span>Alamat Titik pada Peta</span>
+            </span>
+            <span className="font-mono text-slate-600 tabular-nums">
+              {coords.lat.toFixed(6)}, {coords.lng.toFixed(6)}
+            </span>
+          </div>
+          <p className="text-xs font-medium text-slate-800 truncate">
+            {address || 'Belum diisi'} · {district}
+          </p>
+        </div>
+      </div>
+
       <div>
         <label className="block text-xs font-semibold text-slate-800 mb-1">
           Lokasi Ruas Jalan
@@ -502,69 +515,42 @@ export const PerlengkapanJalanFlow: React.FC<FlowProps> = ({
           required
           value={address}
           onChange={(e) => setAddress(e.target.value)}
+          placeholder="Contoh: Jl. Mahoni, Simpang Padang Jati"
           className="w-full h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B1F3A]"
         />
       </div>
 
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <label className="text-xs font-semibold text-slate-800">
-            Kamera Geotagging GPS
-          </label>
-          <button
-            type="button"
-            onClick={handleCaptureGpsCamera}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[#0B1F3A] hover:underline"
-          >
-            <LocateFixed className="w-3.5 h-3.5" />
-            <span>{locating ? 'Mengunci GPS...' : 'Perbarui Kunci GPS'}</span>
-          </button>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-3">
-          {geotagCaptured && (
-            <div className="flex items-center justify-between text-[11px] font-mono text-slate-600">
-              <span className="font-semibold text-[#0B1F3A]">GPS TERKUNCI</span>
-              <span className="tabular-nums">
-                {gpsCoords.lat.toFixed(6)}, {gpsCoords.lng.toFixed(6)}
-              </span>
+        <label className="block text-xs font-semibold text-slate-800">
+          Upload Foto Kondisi Lapangan
+        </label>
+        <label className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3.5 py-3 cursor-pointer hover:border-[#0B1F3A]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-lg bg-[#FEFCE8] text-[#A16207] flex items-center justify-center shrink-0">
+              <Camera className="w-4 h-4" />
             </div>
-          )}
-
-          <label className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2.5 cursor-pointer hover:border-[#0B1F3A]">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-lg bg-[#FEFCE8] text-[#A16207] flex items-center justify-center shrink-0">
-                <Camera className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-slate-900 truncate">
-                  {photoFileName || 'Unggah Foto Lapangan'}
-                </p>
-                <p className="text-[11px] text-slate-500 flex items-center gap-1">
-                  {photoFileName ? (
-                    <>
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                      <span className="text-emerald-700 font-medium">File terpilih</span>
-                    </>
-                  ) : (
-                    <span>Ketuk untuk ambil atau unggah foto</span>
-                  )}
-                </p>
-              </div>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-slate-900 truncate">
+                {photoFileName || 'Unggah Foto Kondisi'}
+              </p>
+              <p className="text-[11px] text-slate-500 flex items-center gap-1">
+                {photoFileName ? (
+                  <>
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <span className="text-emerald-700 font-medium">File terpilih</span>
+                  </>
+                ) : (
+                  <span>Format JPG / PNG</span>
+                )}
+              </p>
             </div>
-            <span className="shrink-0 rounded-lg bg-[#EAB308] px-3 py-1.5 text-[11px] font-bold text-[#0B1F3A] inline-flex items-center gap-1">
-              <Upload className="w-3.5 h-3.5" />
-              <span>{photoFileName ? 'Ganti' : 'Unggah'}</span>
-            </span>
-            <input
-              type="file"
-              accept="image/*"
-              capture="environment"
-              onChange={handlePhotoFile}
-              className="hidden"
-            />
-          </label>
-        </div>
+          </div>
+          <span className="shrink-0 rounded-lg bg-[#EAB308] px-3 py-1.5 text-[11px] font-bold text-[#0B1F3A] inline-flex items-center gap-1">
+            <Upload className="w-3.5 h-3.5" />
+            <span>{photoFileName ? 'Ganti' : 'Unggah'}</span>
+          </span>
+          <input type="file" accept="image/*" onChange={handlePhotoFile} className="hidden" />
+        </label>
       </div>
 
       <div>
@@ -595,16 +581,28 @@ export const PerlengkapanJalanFlow: React.FC<FlowProps> = ({
 /* -------------------------------------------------------------------------- */
 export const PjuFlow: React.FC<FlowProps> = ({ citizenName, onBack, onSubmitTicket }) => {
   const [mode, setMode] = useState<PjuReportMode>('Lapor Lampu Mati');
-  const [poleIdInput, setPoleIdInput] = useState('PJU-BKL-042');
-  const [scannerOpen, setScannerOpen] = useState(false);
+  const [outageAddress, setOutageAddress] = useState('Jl. S. Parman No. 88, Tanah Patah');
+  const [outageDistrict, setOutageDistrict] = useState('Kec. Ratu Agung');
+  const [outageCoords, setOutageCoords] = useState<LatLng>({ lat: -3.8012, lng: 102.2712 });
+  const [outagePhotoUrl, setOutagePhotoUrl] = useState<string | undefined>(undefined);
+  const [outagePhotoName, setOutagePhotoName] = useState('');
   const [newPoleAddress, setNewPoleAddress] = useState('Jl. Kalimantan, Rawa Makmur');
   const [newPoleCoords, setNewPoleCoords] = useState<LatLng>(BENGKULU_CENTER);
   const [issueNote, setIssueNote] = useState('Lampu padam total sejak malam hari');
   const [submittedId, setSubmittedId] = useState<string | null>(null);
 
-  const matchedPole = PJU_POLE_REGISTRY.find(
-    (p) => p.poleId.toLowerCase() === poleIdInput.trim().toLowerCase()
-  );
+  const handleOutagePhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setOutagePhotoName(file.name);
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setOutagePhotoUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -616,30 +614,32 @@ export const PjuFlow: React.FC<FlowProps> = ({ citizenName, onBack, onSubmitTick
       id: newId,
       category: 'pju',
       title: isOutage
-        ? `Lampu PJU Padam (${poleIdInput.toUpperCase()})`
+        ? `Lampu PJU Padam — ${outageAddress}`
         : `Permohonan Tiang PJU Baru — ${newPoleAddress}`,
       description: issueNote,
-      address: isOutage ? matchedPole?.address || 'Kota Bengkulu' : newPoleAddress,
-      district: isOutage ? matchedPole?.district || 'Kec. Ratu Agung' : 'Kec. Muara Bangka Hulu',
-      coordinates: isOutage ? matchedPole?.coordinates || BENGKULU_CENTER : newPoleCoords,
+      address: isOutage ? outageAddress : newPoleAddress,
+      district: isOutage ? outageDistrict : 'Kec. Muara Bangka Hulu',
+      coordinates: isOutage ? outageCoords : newPoleCoords,
       stage: 'Diterima',
       pinCategory: isOutage ? 'rusak' : 'usulan',
       createdAt: nowLabel,
       updatedAt: nowLabel,
       reporterName: citizenName,
+      complaintPhotoUrl: isOutage ? outagePhotoUrl : undefined,
       timeline: [
         {
           stage: 'Diterima',
           timestamp: nowLabel,
           note: isOutage
-            ? `Tiket gangguan tiang ${poleIdInput.toUpperCase()} masuk ke tim teknis PJU.`
+            ? `Tiket gangguan lampu PJU di ${outageAddress} masuk ke tim teknis PJU.`
             : 'Permohonan titik PJU baru dijadwalkan untuk survei jaringan.',
         },
       ],
       infrastructure: {
         subType: mode,
-        poleId: isOutage ? poleIdInput.toUpperCase() : undefined,
-        wattage: isOutage ? matchedPole?.wattage || '120W LED' : '90W LED Smart',
+        wattage: isOutage ? '120W LED' : '90W LED Smart',
+        geotagPhotoUrl: isOutage ? outagePhotoUrl : undefined,
+        beforePhotoUrl: isOutage ? outagePhotoUrl : undefined,
       },
     };
 
@@ -686,7 +686,9 @@ export const PjuFlow: React.FC<FlowProps> = ({ citizenName, onBack, onSubmitTick
           <h2 className="font-display text-base font-bold text-[#0B1F3A]">
             Lapor & Pasang PJU
           </h2>
-          <p className="text-xs text-slate-500">Scan QR tiang PJU atau ajukan tiang baru</p>
+          <p className="text-xs text-slate-500">
+            Tentukan titik lokasi lampu mati pada peta atau ajukan tiang baru
+          </p>
         </div>
       </div>
 
@@ -709,75 +711,95 @@ export const PjuFlow: React.FC<FlowProps> = ({ citizenName, onBack, onSubmitTick
 
       {mode === 'Lapor Lampu Mati' ? (
         <div className="space-y-3">
-          <div className="rounded-xl bg-[#0B1F3A] p-4 text-white space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-semibold text-amber-300">Identifikasi Tiang Cepat</p>
-                <p className="text-xs text-slate-200 mt-0.5">
-                  Arahkan kamera ke stiker QR pada tiang PJU
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setScannerOpen((v) => !v)}
-                className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-[#EAB308] px-3.5 py-2.5 text-xs font-bold text-[#0B1F3A] hover:bg-amber-400"
-              >
-                <QrCode className="w-4 h-4" />
-                <span>{scannerOpen ? 'Tutup Scanner' : 'Scan QR Tiang'}</span>
-              </button>
+          <div className="space-y-2">
+            <label className="block text-xs font-semibold text-slate-800">
+              Pin Lokasi Lampu PJU Rusak (Peta Interaktif)
+            </label>
+            <div className="flex gap-1.5 overflow-x-auto pb-1">
+              {BENGKULU_PRESET_LOCATIONS.map((loc) => (
+                <button
+                  key={loc.label}
+                  type="button"
+                  onClick={() => {
+                    setOutageCoords(loc.coords);
+                    setOutageAddress(loc.label);
+                    setOutageDistrict(loc.district);
+                  }}
+                  className="shrink-0 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 hover:border-[#0B1F3A]"
+                >
+                  {loc.label}
+                </button>
+              ))}
             </div>
-
-            {scannerOpen && (
-              <div className="rounded-xl bg-[#071426] border border-white/15 p-3 space-y-2.5">
-                <div className="relative h-28 rounded-lg border border-dashed border-amber-400/70 flex flex-col items-center justify-center text-center">
-                  <ScanLine className="w-7 h-7 text-amber-400 mb-1" />
-                  <p className="text-[11px] text-slate-300">
-                    Simulasi Pemindaian QR Stiker Tiang PJU Dishub
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {PJU_POLE_REGISTRY.slice(0, 3).map((pole) => (
-                    <button
-                      key={pole.poleId}
-                      type="button"
-                      onClick={() => {
-                        setPoleIdInput(pole.poleId);
-                        setScannerOpen(false);
-                      }}
-                      className="rounded-lg bg-white/10 hover:bg-white/20 px-2.5 py-1.5 font-mono text-[11px] text-amber-300"
-                    >
-                      Pilih {pole.poleId}
-                    </button>
-                  ))}
-                </div>
+            <BengkuluMap
+              mode="picker"
+              pickedLocation={outageCoords}
+              onPickLocation={setOutageCoords}
+              heightClass="h-48"
+              zoom={14}
+            />
+            <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 space-y-1">
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="font-semibold text-[#0B1F3A] inline-flex items-center gap-1">
+                  <MapPin className="w-3.5 h-3.5" />
+                  <span>Alamat & Titik Lokasi Dipilih</span>
+                </span>
+                <span className="font-mono text-slate-600 tabular-nums">
+                  {outageCoords.lat.toFixed(6)}, {outageCoords.lng.toFixed(6)}
+                </span>
               </div>
-            )}
+              <p className="text-xs font-medium text-slate-800 truncate">
+                {outageAddress || 'Belum diisi'} · {outageDistrict}
+              </p>
+            </div>
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-slate-800 mb-1">
-              Atau Input Manual ID Tiang PJU
+              Alamat / Ruas Jalan Lampu Rusak
             </label>
             <input
               type="text"
               required
-              value={poleIdInput}
-              onChange={(e) => setPoleIdInput(e.target.value)}
-              placeholder="Contoh: PJU-BKL-042"
-              className="w-full h-11 rounded-xl border border-slate-300 bg-white px-3 font-mono text-sm uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B1F3A]"
+              value={outageAddress}
+              onChange={(e) => setOutageAddress(e.target.value)}
+              placeholder="Contoh: Jl. S. Parman No. 88, Tanah Patah"
+              className="w-full h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B1F3A]"
             />
           </div>
 
-          {matchedPole && (
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-mono font-semibold text-[#0B1F3A]">{matchedPole.poleId}</span>
-                <span className="text-slate-500">{matchedPole.wattage}</span>
+          <div className="space-y-2">
+            <label className="block text-xs font-semibold text-slate-800">
+              Upload Foto Kondisi Lampu Rusak
+            </label>
+            <label className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3.5 py-3 cursor-pointer hover:border-[#0B1F3A]">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center shrink-0 text-[#0B1F3A]">
+                  <Camera className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-slate-900 truncate">
+                    {outagePhotoName || 'Unggah Foto Lampu Rusak'}
+                  </p>
+                  <p className="text-[11px] text-slate-500 flex items-center gap-1">
+                    {outagePhotoName ? (
+                      <>
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <span className="text-emerald-700 font-medium">File terpilih</span>
+                      </>
+                    ) : (
+                      <span>Format JPG / PNG</span>
+                    )}
+                  </p>
+                </div>
               </div>
-              <p className="text-xs font-medium text-slate-800">{matchedPole.address}</p>
-              <p className="text-[11px] text-slate-500">{matchedPole.district} · Kota Bengkulu</p>
-            </div>
-          )}
+              <span className="shrink-0 rounded-lg bg-[#0B1F3A] px-3 py-1.5 text-[11px] font-semibold text-white inline-flex items-center gap-1.5">
+                <Upload className="w-3.5 h-3.5" />
+                <span>{outagePhotoName ? 'Ganti' : 'Unggah Foto'}</span>
+              </span>
+              <input type="file" accept="image/*" onChange={handleOutagePhoto} className="hidden" />
+            </label>
+          </div>
         </div>
       ) : (
         <div className="space-y-3">
@@ -848,6 +870,8 @@ export const UjiKirFlow: React.FC<UjiKirFlowProps> = ({
   const [serviceType, setServiceType] = useState<KirServiceType>('Uji Berkala 6 Bulan');
   const [bookingDate, setBookingDate] = useState('2026-12-06');
   const [selectedSlot, setSelectedSlot] = useState(kirSlots[1]?.slot || '09:00 - 10:00 WIB');
+  const [vehiclePhotoUrl, setVehiclePhotoUrl] = useState<string | undefined>(undefined);
+  const [vehiclePhotoName, setVehiclePhotoName] = useState('');
   const [createdTicket, setCreatedTicket] = useState<ServiceTicket | null>(null);
 
   const serviceTypes: KirServiceType[] = [
@@ -857,13 +881,26 @@ export const UjiKirFlow: React.FC<UjiKirFlowProps> = ({
     'Mutasi Uji',
   ];
 
+  const handleVehiclePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setVehiclePhotoName(file.name);
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setVehiclePhotoUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const newId = `SPH-2026-${Math.floor(1000 + Math.random() * 8999)}`;
     const queueCode = `KIR-${String.fromCharCode(65 + Math.floor(Math.random() * 3))}${Math.floor(
       10 + Math.random() * 89
     )}`;
-    const slotMeta = kirSlots.find((s) => s.slot === selectedSlot);
+    const singleLane = 'Lajur Uji 1';
     const nowLabel = 'Hari ini · Baru saja';
 
     const ticket: ServiceTicket = {
@@ -879,11 +916,12 @@ export const UjiKirFlow: React.FC<UjiKirFlowProps> = ({
       createdAt: nowLabel,
       updatedAt: nowLabel,
       reporterName: citizenName,
+      complaintPhotoUrl: vehiclePhotoUrl,
       timeline: [
         {
           stage: 'Diterima',
           timestamp: nowLabel,
-          note: `E-Ticket ${queueCode} (${slotMeta?.lane || 'Lajur Uji 1'}) pukul ${selectedSlot} terbit.`,
+          note: `E-Ticket ${queueCode} (${singleLane}) pukul ${selectedSlot} terbit.`,
         },
       ],
       kir: {
@@ -893,8 +931,9 @@ export const UjiKirFlow: React.FC<UjiKirFlowProps> = ({
         serviceType,
         bookingDate,
         timeSlot: selectedSlot,
-        laneNumber: slotMeta?.lane || 'Lajur Uji 1',
+        laneNumber: singleLane,
         queueCode,
+        vehiclePhotoUrl,
         inspection: {
           emisiCoPercent: 0,
           emisiHcPpm: 0,
@@ -1046,6 +1085,44 @@ export const UjiKirFlow: React.FC<UjiKirFlowProps> = ({
         </select>
       </div>
 
+      <div className="space-y-2">
+        <label className="block text-xs font-semibold text-slate-800">
+          Upload Foto Kendaraan
+        </label>
+        <label className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3.5 py-3 cursor-pointer hover:border-[#0B1F3A]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center shrink-0 text-[#0B1F3A]">
+              <Camera className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-slate-900 truncate">
+                {vehiclePhotoName || 'Unggah Foto Kendaraan'}
+              </p>
+              <p className="text-[11px] text-slate-500 flex items-center gap-1">
+                {vehiclePhotoName ? (
+                  <>
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <span className="text-emerald-700 font-medium">File terpilih</span>
+                  </>
+                ) : (
+                  <span>Format JPG / PNG</span>
+                )}
+              </p>
+            </div>
+          </div>
+          <span className="shrink-0 rounded-lg bg-[#0B1F3A] px-3 py-1.5 text-[11px] font-semibold text-white inline-flex items-center gap-1.5">
+            <Upload className="w-3.5 h-3.5" />
+            <span>{vehiclePhotoName ? 'Ganti' : 'Unggah Foto'}</span>
+          </span>
+          <input
+            type="file"
+            accept="image/*"
+            onChange={handleVehiclePhotoUpload}
+            className="hidden"
+          />
+        </label>
+      </div>
+
       <div className="space-y-1.5">
         <label className="block text-xs font-semibold text-slate-800">Pilihan Jenis Layanan</label>
         <div className="grid grid-cols-2 gap-2">
@@ -1078,9 +1155,14 @@ export const UjiKirFlow: React.FC<UjiKirFlowProps> = ({
       </div>
 
       <div className="space-y-1.5">
-        <label className="block text-xs font-semibold text-slate-800">
-          Jadwal Kedatangan (Time-Slot)
-        </label>
+        <div className="flex items-center justify-between gap-2">
+          <label className="block text-xs font-semibold text-slate-800">
+            Jadwal Kedatangan (Time-Slot)
+          </label>
+          <span className="font-mono text-[11px] font-semibold text-[#0B1F3A]">
+            Lajur Uji 1
+          </span>
+        </div>
         <div className="space-y-2">
           {kirSlots.map((slotItem) => {
             const active = selectedSlot === slotItem.slot;
@@ -1105,7 +1187,7 @@ export const UjiKirFlow: React.FC<UjiKirFlowProps> = ({
                     active ? 'text-amber-300' : 'text-slate-500'
                   }`}
                 >
-                  {slotItem.lane} · Sisa {slotItem.remaining} slot
+                  Lajur Uji 1 · Sisa {slotItem.remaining} slot
                 </span>
               </button>
             );

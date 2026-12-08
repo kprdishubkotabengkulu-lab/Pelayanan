@@ -152,8 +152,8 @@ function createSeedState(): DbState {
     kirSlots: [
       { slot: '08:00 - 09:00 WIB', remaining: 2, total: 12, lane: 'Lajur Uji 1' },
       { slot: '09:00 - 10:00 WIB', remaining: 4, total: 12, lane: 'Lajur Uji 1' },
-      { slot: '10:00 - 11:00 WIB', remaining: 5, total: 12, lane: 'Lajur Uji 2' },
-      { slot: '13:00 - 14:00 WIB', remaining: 4, total: 12, lane: 'Lajur Uji 2' },
+      { slot: '10:00 - 11:00 WIB', remaining: 5, total: 12, lane: 'Lajur Uji 1' },
+      { slot: '13:00 - 14:00 WIB', remaining: 4, total: 12, lane: 'Lajur Uji 1' },
       { slot: '14:00 - 15:00 WIB', remaining: 3, total: 12, lane: 'Lajur Uji 1' },
     ],
     tickets: [],
@@ -183,7 +183,9 @@ function loadState(): DbState {
         ? parsed.trafficInfos
         : seed.trafficInfos,
       tickets: Array.isArray(parsed.tickets) ? parsed.tickets : seed.tickets,
-      kirSlots: Array.isArray(parsed.kirSlots) ? parsed.kirSlots : seed.kirSlots,
+      kirSlots: Array.isArray(parsed.kirSlots)
+        ? parsed.kirSlots.map((slot) => ({ ...slot, lane: 'Lajur Uji 1' }))
+        : seed.kirSlots,
     };
   } catch {
     return createSeedState();
@@ -495,7 +497,12 @@ async function startServer() {
 
     let kirObj: Record<string, unknown> | undefined;
     if (category === 'uji_kir' && body.kir && typeof body.kir === 'object') {
-      kirObj = body.kir as Record<string, unknown>;
+      const kirRaw = body.kir as Record<string, unknown>;
+      kirObj = {
+        ...kirRaw,
+        laneNumber: 'Lajur Uji 1',
+        vehiclePhotoUrl: sanitizeImageUrl(kirRaw.vehiclePhotoUrl),
+      };
       const timeSlot = typeof kirObj.timeSlot === 'string' ? kirObj.timeSlot : '';
       dbState.kirSlots = dbState.kirSlots.map((s) =>
         s.slot === timeSlot && s.remaining > 0 ? { ...s, remaining: s.remaining - 1 } : s

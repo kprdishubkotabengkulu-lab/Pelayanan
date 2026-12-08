@@ -75,8 +75,8 @@ export const INITIAL_TRAFFIC_BANNERS: TrafficInfoBanner[] = [
 export const INITIAL_KIR_SLOTS: KirTimeSlotQuota[] = [
   { slot: '08:00 - 09:00 WIB', remaining: 2, total: 12, lane: 'Lajur Uji 1' },
   { slot: '09:00 - 10:00 WIB', remaining: 4, total: 12, lane: 'Lajur Uji 1' },
-  { slot: '10:00 - 11:00 WIB', remaining: 5, total: 12, lane: 'Lajur Uji 2' },
-  { slot: '13:00 - 14:00 WIB', remaining: 4, total: 12, lane: 'Lajur Uji 2' },
+  { slot: '10:00 - 11:00 WIB', remaining: 5, total: 12, lane: 'Lajur Uji 1' },
+  { slot: '13:00 - 14:00 WIB', remaining: 4, total: 12, lane: 'Lajur Uji 1' },
   { slot: '14:00 - 15:00 WIB', remaining: 3, total: 12, lane: 'Lajur Uji 1' },
 ];
 
